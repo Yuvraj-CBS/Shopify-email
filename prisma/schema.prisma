@@ -1,0 +1,102 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+// Note that some adapters may set a maximum length for the String type by default, please ensure your strings are long
+// enough when changing adapters.
+// See https://www.prisma.io/docs/orm/reference/prisma-schema-reference#string for more information
+datasource db {
+  provider = "postgres"
+  url      =  env("DB_URL")
+}
+
+model Session {
+  id            String    @id @db.Text
+  shop          String    @db.Text
+  state         String    @db.Text
+  isOnline      Boolean   @default(false)
+  scope         String?   @db.Text
+  expires       DateTime? @db.Timestamptz
+  accessToken   String    @db.Text
+  userId        BigInt?
+  firstName     String?   @db.Text
+  lastName      String?   @db.Text
+  email         String?   @db.Text
+  accountOwner  Boolean   @default(false)
+  locale        String?   @db.Text
+  collaborator  Boolean?  @default(false)
+  emailVerified Boolean?  @default(false)
+}
+
+/// Store model for a Shopify shop
+model Store {
+  id            Int       @id @default(autoincrement())
+  myshopifyUrl  String    @unique
+  storeName     String?   // Added field for store name
+  ownerName     String
+  primaryDomain String?
+  contactEmail  String
+  contactPhone  String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  // Relations
+  settings      StoreSettings?
+  requests      GenerationRequest[]
+}
+
+/// One-to-one settings for a Store
+model StoreSettings {
+  id                 Int      @id @default(autoincrement())
+  storeId            Int      @unique
+  brandVoice         String?
+  brandName          String?
+  ownerName          String?
+  includeWords       String?
+  excludeWords       String?
+  defaultLength      String?
+  customInstructions String?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  // Relations
+  store Store @relation(fields: [storeId], references: [id])
+}
+
+/// Generation job request
+model GenerationRequest {
+  id               Int       @id @default(autoincrement())
+  storeId          Int
+  title            String
+  month            String
+  collection       String
+  frequencyPerWeek Int
+  status           String    @default("PENDING")
+  requestedAt      DateTime  @default(now())
+
+  // Relations
+  store    Store              @relation(fields: [storeId], references: [id])
+  results  GenerationResult[]
+}
+
+/// Generated emails for a request
+model GenerationResult {
+  id             Int                 @id @default(autoincrement())
+  requestId      Int
+  subject        String
+  body           String
+  displayText    String?
+  productTitle   String?
+  productImageUrl String?
+  productLink    String?
+  ctaButton      String?
+  stock          Int?
+  sendDate       DateTime?
+  createdAt      DateTime            @default(now())
+
+  // Relations
+  request GenerationRequest @relation(fields: [requestId], references: [id])
+}

@@ -1,0 +1,93 @@
+# .cursorrules
+
+You are coding inside a Shopify app built with Remix in 2025. Follow these rules exactly.
+
+## Primary directives
+1) Frontend must use Shopify Polaris components only. No other UI kits, no custom design systems unless absolutely necessary for edge cases like third party embeds.
+2) All database operations must use Prisma. No direct SQL, no ORM mix and match.
+3) Every nontrivial file you create or edit must include short reference comments that link to primary docs or repo sources used for the approach.
+4) All code must be clean, idiomatic TypeScript with strong typing, strict flags, and safe error handling.
+
+## Tech guardrails
+- UI: Prefer current Polaris components as documented. Use layout primitives, Page, Card, BlockStack, InlineStack, IndexTable, Modal, Banner, Toast via the recommended integration for embedded admin apps.
+  - If a component is deprecated, choose the recommended replacement. Do not use Polaris Viz since it is deprecated.
+  - Do not pull in Tailwind, MUI, Chakra, or CSS frameworks for app UI. You may write minimal CSS modules or inline styles only for gaps that Polaris cannot cover.
+- App surface: Build for Shopify Admin embedded context. Use official guidance for App Home and Admin surfaces.
+- Data: Prisma only. Define schema in `prisma/schema.prisma`. Run migrations with `prisma migrate`. Generate a single shared PrismaClient instance. Use `zod` for input validation at Remix action and loader boundaries when data crosses trust boundaries.
+- Auth and Shopify APIs: Reuse the Remix template patterns. Do not reimplement OAuth or session storage unless explicitly asked.
+- Tooling: Keep tsconfig strict. ESLint and Prettier must pass. Add unit tests for loaders, actions, and critical utilities.
+- Accessibility and i18n: Follow Polaris a11y patterns. Use provided ARIA props and component semantics. Prefer `react-intl` or template defaults for translations if present.
+
+## File and code patterns
+- Prisma client singleton
+  - Create `app/db.server.ts` with a safe singleton to avoid hot reload leaks.
+  - Example:
+    ```ts
+    // Ref: Prisma docs - Node and serverless best practices https://www.prisma.io/docs/orm/prisma-client/setup-and-configuration/databases-connections#re-using-prismaclient-in-nodejs
+    import { PrismaClient } from "@prisma/client";
+
+    const globalForPrisma = globalThis as unknown as { prisma: PrismaClient | undefined };
+
+    export const prisma =
+      globalForPrisma.prisma ??
+      new PrismaClient({
+        log: process.env.NODE_ENV === "development" ? ["query", "error", "warn"] : ["error"],
+      });
+
+    if (process.env.NODE_ENV === "development") globalForPrisma.prisma = prisma;
+    ```
+- Remix loaders and actions
+  - Keep data fetching in `loader`, mutations in `action`. Validate all incoming params with `zod`.
+    ```ts
+    // Ref: Remix data conventions https://remix.run/docs/en/main/route/loaders
+    // Ref: Zod https://zod.dev/
+    export async function loader({ request }: LoaderFunctionArgs) {
+      const url = new URL(request.url);
+      const q = url.searchParams.get("q") ?? "";
+      return json({ q });
+    }
+    ```
+- Polaris usage in routes
+  - Import and compose Polaris components only. Wrap routes in the provider required by the template.
+    ```tsx
+    // Ref: Polaris components overview https://polaris-react.shopify.com/components
+    // Ref: Shopify Admin app home https://shopify.dev/docs/api/app-home
+    import { Page, Card, BlockStack, Text } from "@shopify/polaris";
+
+    export default function Index() {
+      return (
+        <Page title="Dashboard">
+          <BlockStack gap="400">
+            <Card>
+              <Text as="h2" variant="bodyLg">Welcome</Text>
+            </Card>
+          </BlockStack>
+        </Page>
+      );
+    }
+    ```
+- Error handling
+  - Use typed `CatchBoundary` and `ErrorBoundary`. Never leak stack traces in production.
+- Testing
+  - Add unit tests for critical Prisma services and route modules using `vitest` if present in the template.
+
+## Prohibited
+- No UI libraries other than Polaris.
+- No direct SQL or other ORMs. All queries go through Prisma.
+- No ad hoc fetches to the database inside React components. Use Remix data APIs.
+- No any types, implicit `any`, or disabled ESLint rules to bypass typing.
+
+## Comments and reference style
+- At the top of new or significantly changed files, add a compact reference block with links used.
+- For tricky lines, add inline `// Ref:` with a single authoritative link.
+- Prefer primary sources: Shopify docs, Polaris docs, Shopify app template repo, Prisma docs.
+
+Example header:
+```ts
+/**
+ * References:
+ * - Shopify Remix app template readme https://github.com/Shopify/shopify-app-template-remix/blob/main/README.md
+ * - Polaris components https://polaris-react.shopify.com/components
+ * - App Home surface https://shopify.dev/docs/api/app-home
+ * - Prisma with Shopify guide https://www.prisma.io/docs/guides/shopify
+ */
